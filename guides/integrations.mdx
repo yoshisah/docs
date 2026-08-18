@@ -1,0 +1,211 @@
+---
+title: "ナレッジベース インテグレーション設定ガイド：Slack、Webhook、REST API、Zapier 連携の方法"
+sidebarTitle: "インテグレーション"
+description: "ナレッジベースを Slack・Webhook・REST API・Zapier など外部サービスと連携する方法を解説します。Webhook ペイロードの形式と署名検証の手順、API キーの発行と管理方法、Zapier を使った自動化ワークフローの構築手順を網羅します。"
+---
+
+ナレッジベースは外部サービスとのインテグレーションをサポートしており、チームが普段使っているツールと連携することで情報共有の自動化や効率化を実現できます。Slack への通知配信、Webhook によるリアルタイムイベント連携、REST API を活用したカスタム開発、Zapier を通じた幅広いアプリ連携など、用途に合わせた接続方法を選択できます。設定はすべて **設定** → **インテグレーション** から行えます。
+
+## 利用可能なインテグレーション
+
+<CardGroup cols={2}>
+  <Card title="Slack" icon="slack">
+    記事の公開・更新・コメントを指定の Slack チャンネルにリアルタイム通知します。チームへの情報周知を自動化できます。
+  </Card>
+  <Card title="Webhook" icon="webhook">
+    記事の作成・更新・削除などのイベントを任意の URL に HTTP POST で送信します。社内システムや自社開発アプリとの連携に最適です。
+  </Card>
+  <Card title="REST API" icon="code">
+    ナレッジベースのデータをプログラムから読み書きできる REST API を提供します。API キーを使って安全にアクセスできます。
+  </Card>
+  <Card title="Zapier" icon="bolt">
+    Zapier を経由して 5,000 以上のアプリと連携できます。コーディング不要でワークフローを自動化できます。
+  </Card>
+</CardGroup>
+
+---
+
+## Slack 通知の設定
+
+Slack インテグレーションを設定すると、ナレッジベース上のアクティビティを選択した Slack チャンネルに自動で通知できます。チームメンバーが記事を見逃すことなく、最新情報を常に把握できます。
+
+<Steps>
+  <Step title="Slack アプリページを開く">
+    **設定** → **インテグレーション** → **Slack** を開き、**Slack と連携する** ボタンをクリックします。
+  </Step>
+  <Step title="Slack ワークスペースを認証する">
+    Slack の認証画面にリダイレクトされます。連携したい Slack ワークスペースを選択し、**許可する** をクリックします。ナレッジベースは Slack ワークスペースへのメッセージ送信権限を要求します。
+  </Step>
+  <Step title="通知先チャンネルを選択する">
+    ナレッジベースの設定画面に戻ります。**通知チャンネル** ドロップダウンから、通知を受け取りたい Slack チャンネル（例：`#knowledge-updates`）を選択します。
+  </Step>
+  <Step title="通知するイベントを選択する">
+    以下のイベントから通知したい項目にチェックを入れます。
+    - 記事が公開された
+    - 記事が更新された
+    - 新しいコメントが追加された
+    - メンバーがメンションされた
+  </Step>
+  <Step title="設定を保存してテストする">
+    **保存** をクリックし、続けて **テスト通知を送信** をクリックします。選択したチャンネルにテストメッセージが届いていれば、設定は完了です。
+  </Step>
+</Steps>
+
+<Note>
+  Slack チャンネルが非公開（プライベートチャンネル）の場合は、先に Slack 側でナレッジベースアプリをチャンネルに招待してください（`/invite @ナレッジベース`）。招待しないと通知の送信に失敗します。
+</Note>
+
+---
+
+## Webhook の設定
+
+Webhook を使うと、ナレッジベース上のイベントが発生したタイミングで、あなたが指定した URL に対してリアルタイムで HTTP POST リクエストが送信されます。社内ポータルへのデータ同期や、独自の通知システムの構築に活用できます。
+
+### Webhook の追加手順
+
+1. **設定** → **インテグレーション** → **Webhook** を開きます。
+2. **Webhook を追加** をクリックします。
+3. **エンドポイント URL** に受信先の URL を入力します（HTTPS 推奨）。
+4. **トリガーイベント** から通知を受け取りたいイベントを選択します。
+5. **保存** をクリックして Webhook を有効化します。
+
+### トリガーイベントの種類
+
+| イベント名 | 説明 |
+|---|---|
+| `article.created` | 新しい記事が作成されたとき |
+| `article.updated` | 既存の記事が更新されたとき |
+| `article.deleted` | 記事が削除されたとき |
+| `article.published` | 記事が公開ステータスに変更されたとき |
+| `comment.created` | 記事にコメントが追加されたとき |
+
+### Webhook ペイロードの例
+
+ナレッジベースから送信される Webhook リクエストのボディは以下の JSON 形式です。
+
+```json
+{
+  "event": "article.updated",
+  "occurred_at": "2024-07-15T10:32:00Z",
+  "workspace": {
+    "id": "ws_01j3abc123",
+    "name": "チームナレッジ"
+  },
+  "article": {
+    "id": "art_09z8xyz456",
+    "title": "オンボーディングガイド 2024年版",
+    "url": "https://yourteam.knowledgebase.app/articles/onboarding-guide",
+    "status": "published",
+    "updated_by": {
+      "id": "usr_77def789",
+      "name": "山田 太郎",
+      "email": "yamada@example.com"
+    }
+  }
+}
+```
+
+<Tip>
+  Webhook エンドポイントは受信後 5 秒以内に HTTP `200` を返してください。タイムアウトや `4xx`/`5xx` レスポンスが続く場合、ナレッジベースは自動的に Webhook を一時停止し、管理者にメール通知します。
+</Tip>
+
+### Webhook のシークレット検証
+
+セキュリティを高めるため、Webhook にシークレットを設定することをお勧めします。シークレットを設定すると、各リクエストの `X-KB-Signature` ヘッダーに HMAC-SHA256 署名が付与されます。受信側でこの署名を検証することで、正規のリクエストか否かを確認できます。
+
+```javascript
+// シークレットを使って署名を検証する例（Node.js）
+const crypto = require('crypto');
+
+// YOUR_WEBHOOK_SECRET には、設定画面で発行した Webhook シークレットを設定してください
+const webhookSecret = 'YOUR_WEBHOOK_SECRET';
+
+const signature = req.headers['x-kb-signature'];
+const body = JSON.stringify(req.body);
+const expected = crypto
+  .createHmac('sha256', webhookSecret)
+  .update(body)
+  .digest('hex');
+
+if (signature !== `sha256=${expected}`) {
+  return res.status(401).send('Unauthorized');
+}
+```
+
+---
+
+## REST API と API キーの管理
+
+ナレッジベースの REST API を使用することで、記事の取得・作成・更新・削除などの操作をプログラムから実行できます。API アクセスには API キーが必要です。
+
+### API キーの発行
+
+1. **設定** → **インテグレーション** → **API キー** を開きます。
+2. **新しい API キーを生成** をクリックします。
+3. キーの名前（例：「社内ポータル連携用」）を入力し、**生成** をクリックします。
+4. 表示された API キーをコピーして安全な場所に保管します。
+
+<Warning>
+  API キーはこの画面を閉じた後は再表示されません。必ず生成直後にコピーして保管してください。紛失した場合は、旧キーを無効化して新しいキーを再発行してください。
+</Warning>
+
+### API キーを使ったリクエスト例
+
+```bash
+# 記事一覧を取得する
+curl -X GET "https://api.knowledgebase.example.com/v1/articles" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json"
+```
+
+```bash
+# 新しい記事を作成する
+curl -X POST "https://api.knowledgebase.example.com/v1/articles" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "新しいガイド記事",
+    "content": "ここに記事の内容を入力します。",
+    "status": "draft"
+  }'
+```
+
+API の完全なリファレンスドキュメントは [API 概要](/api/overview) を参照してください。
+
+### API キーのローテーション
+
+定期的に API キーをローテーション（更新）することで、セキュリティリスクを低減できます。古いキーを無効化する前に新しいキーを発行し、接続しているシステムを順次更新することをお勧めします。
+
+<Accordion title="API キーを無効化する手順">
+  1. **設定** → **インテグレーション** → **API キー** を開きます。
+  2. 無効化したいキーの右側にある **…** メニューをクリックします。
+  3. **無効化** を選択し、確認ダイアログで **無効化する** をクリックします。
+  4. 無効化されたキーは即時に使用不可となります。このキーを使用している外部システムはアクセスが拒否されます。
+</Accordion>
+
+---
+
+## Zapier 連携の概要
+
+Zapier を使うと、ナレッジベースと 5,000 以上のアプリをノーコードで連携できます。たとえば「ナレッジベースに記事が公開されたら Google スプレッドシートに行を追加する」といったワークフローを数分で構築できます。
+
+### 対応するトリガー（Zapier 側でのイベント受信）
+
+- 新しい記事が公開された
+- 記事が更新された
+- 新しいコメントが追加された
+
+### 対応するアクション（Zapier 経由での操作実行）
+
+- 記事を新規作成する
+- 記事のステータスを変更する
+
+### Zapier 連携の開始手順
+
+1. [Zapier のナレッジベースページ](https://zapier.com/apps/knowledgebase) にアクセスし、**Connect** をクリックします。
+2. ナレッジベースの API キー（前述の手順で発行したもの）を入力して認証します。
+3. Zapier の画面に従って、トリガーとアクションを設定し、Zap を有効化します。
+
+<Note>
+  Zapier 連携には REST API キーが必要です。Zapier 専用の API キーを新規発行して使用することをお勧めします。こうすることで、不要になった際に他のシステムへの影響なく個別に無効化できます。
+</Note>

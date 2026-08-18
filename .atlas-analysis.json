@@ -1,0 +1,99 @@
+{
+  "projectType": "saas",
+  "projectName": "ナレッジベース",
+  "projectDescription": "チームや個人が情報を整理・共有・検索できるナレッジベースプラットフォーム。",
+  "theme": "almond",
+  "primaryColor": "#ef7025",
+  "lightColor": "#eec9bc",
+  "darkColor": "#4fa1ab",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "ガイド",
+        "groups": [
+          {
+            "group": "はじめに",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "concepts"
+            ]
+          },
+          {
+            "group": "コンテンツ管理",
+            "pages": [
+              "guides/creating-articles",
+              "guides/organizing-content",
+              "guides/search",
+              "guides/tags-categories"
+            ]
+          },
+          {
+            "group": "チーム・共有",
+            "pages": [
+              "guides/team-collaboration",
+              "guides/permissions",
+              "guides/sharing"
+            ]
+          },
+          {
+            "group": "カスタマイズ",
+            "pages": [
+              "guides/settings",
+              "guides/integrations",
+              "guides/appearance"
+            ]
+          },
+          {
+            "group": "サポート",
+            "pages": [
+              "faq",
+              "troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API リファレンス",
+        "groups": [
+          {
+            "group": "概要",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "エンドポイント",
+            "pages": [
+              "api/articles",
+              "api/categories",
+              "api/search",
+              "api/users"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "記事・ドキュメントの作成と編集",
+    "カテゴリ・タグによるコンテンツ整理",
+    "全文検索",
+    "チームコラボレーションと権限管理",
+    "外部サービスとの連携（インテグレーション）",
+    "REST API によるプログラム連携",
+    "カスタマイズ可能な外観・設定"
+  ],
+  "publicApiSurface": [
+    "GET /api/articles",
+    "POST /api/articles",
+    "GET /api/articles/{id}",
+    "PUT /api/articles/{id}",
+    "DELETE /api/articles/{id}",
+    "GET /api/categories",
+    "GET /api/search?q={query}",
+    "GET /api/users",
+    "POST /api/auth/token"
+  ]
+}

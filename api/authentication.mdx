@@ -1,0 +1,247 @@
+---
+title: "ナレッジベース REST API で認証する — APIキー発行・Bearer トークン・スコープ設定の方法"
+sidebarTitle: "認証"
+description: "ナレッジベース REST API へのすべてのリクエストで必要な認証を設定する方法を解説します。APIキーの発行手順とAuthorizationヘッダーへの付与、POST /auth/token を使ったトークン認証、スコープ管理、キーのローテーションと失効の方法を網羅しています。"
+---
+
+ナレッジベース REST API はすべてのリクエストに対して認証を要求します。認証には **API キー**、または **POST /auth/token** エンドポイントで取得した **Bearer トークン** の 2 つの方法を利用できます。API キーはあなたのダッシュボードから発行でき、トークンはメールアドレスとパスワードでログインして取得できます。このページでは、それぞれの方法と、キーの管理・失効の手順を説明します。
+
+## API キーの発行
+
+API キーは、ナレッジベースのダッシュボードからいつでも発行できます。キーは発行時に一度だけ表示されますので、必ず安全な場所に保管してください。
+
+<Steps>
+  <Step title="ダッシュボードにログイン">
+    [ナレッジベース](https://app.knowledgebase.example.com) にアクセスし、あなたのアカウントでログインします。
+  </Step>
+  <Step title="設定（Settings）を開く">
+    画面右上のアカウントメニュー、またはサイドバー下部の **設定（Settings）** アイコンをクリックして設定ページを開きます。
+  </Step>
+  <Step title="API キー（API Keys）セクションへ移動">
+    設定ページ内のナビゲーションから **API キー（API Keys）** タブを選択します。現在発行済みのキーの一覧が表示されます。
+  </Step>
+  <Step title="「新しいキーを生成」をクリック">
+    ページ右上の **「新しいキーを生成（Generate New Key）」** ボタンをクリックします。キーの名前（用途や環境がわかるもの）を入力するダイアログが表示されます。
+  </Step>
+  <Step title="スコープを選択してキーを作成">
+    キーに付与する**スコープ（権限）**を選択し、**「作成（Create）」** をクリックします。生成されたキーが表示されますので、コピーして安全な場所に保管してください。このキーはこの画面を閉じると再表示できません。
+  </Step>
+</Steps>
+
+<Note>
+  API キーには**有効期限**を設定できます。キー作成時に「有効期限なし」「30 日」「90 日」「1 年」から選択可能です。セキュリティ向上のため、長期間使用しないキーには有効期限を設定することを推奨します。有効期限が切れたキーは自動的に無効化され、`401 Unauthorized` エラーが返されます。
+</Note>
+
+## API キーを使った認証
+
+発行した API キーは、すべての API リクエストの `Authorization` ヘッダーに `Bearer` スキームで付与します。
+
+```
+Authorization: Bearer YOUR_API_KEY
+```
+
+`YOUR_API_KEY` をダッシュボードで発行した実際のキーに置き換えてください。
+
+### コード例
+
+<CodeGroup>
+
+```bash cURL
+curl -H "Authorization: Bearer YOUR_API_KEY" \
+     https://api.knowledgebase.example.com/v1/articles
+```
+
+```javascript JavaScript (fetch)
+const response = await fetch(
+  "https://api.knowledgebase.example.com/v1/articles",
+  {
+    method: "GET",
+    headers: {
+      Authorization: "Bearer YOUR_API_KEY",
+      "Content-Type": "application/json",
+    },
+  }
+);
+
+const { data, meta } = await response.json();
+console.log(data);
+```
+
+```python Python (requests)
+import requests
+
+API_KEY = "YOUR_API_KEY"
+BASE_URL = "https://api.knowledgebase.example.com/v1"
+
+headers = {
+    "Authorization": f"Bearer {API_KEY}",
+    "Content-Type": "application/json",
+}
+
+response = requests.get(f"{BASE_URL}/articles", headers=headers)
+response.raise_for_status()
+
+data = response.json()
+print(data["data"])
+```
+
+</CodeGroup>
+
+<Warning>
+  API キーはパスワードと同等の機密情報です。**クライアントサイドのコード（ブラウザで実行される JavaScript など）に API キーを埋め込まないでください。** GitHub などのパブリックリポジトリにキーをコミットすることも避けてください。キーが漏洩した場合は、直ちにダッシュボードからキーを失効させ、新しいキーを発行してください。環境変数や AWS Secrets Manager・HashiCorp Vault などのシークレット管理サービスを使用してキーを管理することを強く推奨します。
+</Warning>
+
+## トークン認証（POST /auth/token）
+
+API キーの代わりに、メールアドレスとパスワードを使ってトークンを取得する方法も利用できます。取得したトークンは API キーと同様に `Authorization: Bearer` ヘッダーで使用します。ユーザーのログイン情報を起点にする統合や、短期間の認証フローに適しています。
+
+### トークンの取得
+
+`POST /v1/auth/token` にメールアドレスとパスワードを送信すると、Bearer トークンと有効期限が返されます。
+
+<ParamField body="email" type="string" required>
+  あなたのナレッジベースアカウントに登録されたメールアドレスです。
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  アカウントのパスワードです。
+</ParamField>
+
+**リクエスト例：**
+
+```bash
+curl -X POST https://api.knowledgebase.example.com/v1/auth/token \
+     -H "Content-Type: application/json" \
+     -d '{
+           "email": "user@example.com",
+           "password": "your-password"
+         }'
+```
+
+**レスポンス例（200 OK）：**
+
+```json
+{
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expires_at": "2024-12-31T23:59:59Z"
+  }
+}
+```
+
+<ResponseField name="data.token" type="string">
+  API リクエストの `Authorization: Bearer` ヘッダーで使用するトークン文字列です。
+</ResponseField>
+
+<ResponseField name="data.expires_at" type="string">
+  トークンの有効期限を ISO 8601 形式（UTC）で示す日時文字列です。有効期限を過ぎると `401 Unauthorized` が返されます。
+</ResponseField>
+
+### 取得したトークンの使い方
+
+取得したトークンは API キーと同じ形式で `Authorization` ヘッダーに付与します。
+
+```bash
+curl -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+     https://api.knowledgebase.example.com/v1/articles
+```
+
+<Tip>
+  トークンは `expires_at` の日時を過ぎると無効になります。あなたのアプリケーションでは `expires_at` を記録しておき、期限前に `POST /v1/auth/token` を再度呼び出して新しいトークンを取得するようにしてください。
+</Tip>
+
+## API キーのスコープ
+
+キーを発行する際に、用途に合わせたスコープ（権限）を設定できます。最小権限の原則に従い、必要な権限のみを持つキーを使用してください。
+
+<CardGroup cols={3}>
+  <Card title="読み取り専用（Read-Only）" icon="eye">
+    記事・フォルダ・タグなどのリソースの**取得（GET）のみ**が可能です。データを変更する操作は許可されません。外部システムへのデータ連携や、読み取り専用の統合に最適です。
+  </Card>
+  <Card title="読み書き（Read-Write）" icon="pen-to-square">
+    リソースの取得に加え、**作成・更新・削除**が可能です。コンテンツの自動投稿や編集ワークフローの自動化に使用します。
+  </Card>
+  <Card title="管理者（Admin）" icon="shield-halved">
+    すべての操作に加え、**メンバー管理・ワークスペース設定の変更**が可能です。このスコープは必要最小限の用途にのみ使用し、厳重に管理してください。
+  </Card>
+</CardGroup>
+
+## キーのローテーションと失効
+
+定期的なキーのローテーション（更新）は、セキュリティのベストプラクティスです。
+
+### キーを失効させる
+
+1. ダッシュボードの **設定（Settings）** → **API キー（API Keys）** を開きます。
+2. 失効させたいキーの行にある **「失効（Revoke）」** ボタンをクリックします。
+3. 確認ダイアログで **「失効する」** を選択します。
+
+失効したキーは即座に無効化され、そのキーを使用したリクエストはすべて `401 Unauthorized` エラーとなります。**失効は取り消せません。** 必ず新しいキーを発行してから、古いキーを失効させるようにしてください。
+
+### キーをローテーションする際の手順
+
+<Steps>
+  <Step title="新しいキーを発行">
+    ダッシュボードから、同じスコープで新しい API キーを発行します。
+  </Step>
+  <Step title="新しいキーに切り替え">
+    あなたのアプリケーションやサービスの設定を更新し、新しいキーを使用するように変更します。
+  </Step>
+  <Step title="動作を確認">
+    新しいキーで API リクエストが正常に通ることを確認します。
+  </Step>
+  <Step title="古いキーを失効">
+    動作確認が取れたら、古いキーをダッシュボードから失効させます。
+  </Step>
+</Steps>
+
+<Tip>
+  複数の環境（開発・ステージング・本番）では、それぞれ別の API キーを発行することを推奨します。こうすることで、キーが漏洩した場合でも影響範囲を最小限に抑えられます。
+</Tip>
+
+## 認証エラーのレスポンス
+
+認証に失敗した場合、API は以下のエラーレスポンスを返します。
+
+### 401 Unauthorized
+
+`Authorization` ヘッダーが未指定・形式が不正・キーまたはトークンが無効・失効・期限切れの場合に返されます。
+
+```json
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "認証に失敗しました。有効な API キーを Authorization ヘッダーで指定してください。",
+    "details": []
+  }
+}
+```
+
+**対処法：**
+- `Authorization: Bearer YOUR_API_KEY` 形式でヘッダーを付与しているか確認してください。
+- キーがダッシュボードで有効（失効・期限切れでない）かを確認してください。
+- トークン認証を使用している場合は、`expires_at` を確認し、期限切れであれば `POST /v1/auth/token` で新しいトークンを取得してください。
+- キーやトークンをコピーする際に余分なスペースや改行が含まれていないか確認してください。
+
+### 403 Forbidden
+
+認証は成功しましたが、使用した API キーのスコープが、要求された操作に必要な権限を持っていない場合に返されます。
+
+```json
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "この操作を実行する権限がありません。必要なスコープ: read-write",
+    "details": [
+      {
+        "required_scope": "read-write",
+        "current_scope": "read-only"
+      }
+    ]
+  }
+}
+```
+
+**対処法：**
+- ダッシュボードで、使用している API キーに必要なスコープが付与されているか確認してください。
+- 必要であれば、適切なスコープを持つ新しいキーを発行してください。

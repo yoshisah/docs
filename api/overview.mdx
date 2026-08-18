@@ -1,0 +1,227 @@
+---
+title: "ナレッジベース REST API 概要：ベースURL、リクエスト／レスポンス形式、エラーとレート制限"
+sidebarTitle: "API 概要"
+description: "ナレッジベース REST API を利用するための基本情報をすべてまとめたリファレンスページです。ベースURL、必須リクエストヘッダー、JSONレスポンス構造、HTTPステータスコード一覧、レート制限の上限と確認方法、カーソルベースのページネーション仕様を詳しく解説しています。"
+---
+
+ナレッジベース REST API を使用すると、あなたのアプリケーションからナレッジベースのコンテンツをプログラムで作成・取得・更新・削除できます。API はすべて HTTPS 経由で提供され、リクエストおよびレスポンスのボディには JSON 形式を使用します。このページでは、API を利用する前に知っておくべき基本情報をまとめています。
+
+## ベース URL
+
+すべての API リクエストは、以下のベース URL に対して送信してください。
+
+```
+https://api.knowledgebase.example.com/v1
+```
+
+## バージョン管理
+
+API のバージョンは URL パスに含まれています（例：`/v1`）。ナレッジベースは後方互換性のある変更（新しいフィールドの追加など）については事前通知なしに行うことがありますが、破壊的変更を加える際は新しいバージョン（`/v2` など）として提供し、旧バージョンの廃止予定日を少なくとも **6 か月前** に通知します。
+
+<Note>
+  現在利用可能な安定バージョンは `v1` のみです。新バージョンのリリース情報はサポートチームからご案内します。
+</Note>
+
+## リクエスト形式
+
+### Content-Type
+
+リクエストボディを含む場合（POST・PUT・PATCH）は、必ず以下のヘッダーを付与してください。
+
+```
+Content-Type: application/json
+```
+
+### 必須ヘッダー
+
+| ヘッダー | 説明 |
+|---|---|
+| `Authorization` | `Bearer YOUR_API_KEY` 形式で API キーを指定します。詳細は[認証ガイド](/api/authentication)を参照してください。 |
+| `Content-Type` | ボディを含むリクエストでは `application/json` を指定します。 |
+| `Accept` | レスポンス形式を指定します。`application/json` を推奨します（省略時も JSON が返ります）。 |
+
+### リクエスト例
+
+```bash
+curl -X POST https://api.knowledgebase.example.com/v1/articles \
+     -H "Authorization: Bearer YOUR_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{
+           "title": "はじめての記事",
+           "body": "ここに本文を記述します。",
+           "tags": ["入門", "チュートリアル"]
+         }'
+```
+
+## レスポンス形式
+
+すべての API レスポンスは JSON 形式で返されます。レスポンスボディは以下の 3 つのトップレベルフィールドで構成されます。
+
+<ResponseField name="data" type="object | array">
+  リクエストの結果として返されるリソースオブジェクト、またはリソースオブジェクトの配列です。
+</ResponseField>
+
+<ResponseField name="meta" type="object">
+  ページネーション情報などの補足メタデータを含みます。
+</ResponseField>
+
+<ResponseField name="error" type="object">
+  エラーが発生した場合にのみ含まれます。`code`、`message`、`details` フィールドを持ちます。
+</ResponseField>
+
+### 成功レスポンスの例
+
+```json
+{
+  "data": {
+    "id": "art_01HZ3K9XMAB7CFQP2WNDEJRY5",
+    "title": "はじめての記事",
+    "body": "ここに本文を記述します。",
+    "tags": ["入門", "チュートリアル"],
+    "created_at": "2024-06-01T09:00:00Z",
+    "updated_at": "2024-06-01T09:00:00Z"
+  },
+  "meta": {}
+}
+```
+
+### ページネーション付きレスポンスの例
+
+```json
+{
+  "data": [
+    {
+      "id": "art_01HZ3K9XMAB7CFQP2WNDEJRY5",
+      "title": "はじめての記事"
+    },
+    {
+      "id": "art_02AB7CFQP2WNDEJRY5HZ3K9XM",
+      "title": "応用編：検索機能の活用"
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "cursor": "eyJpZCI6ImFydF8wMkFCN0NGUVAY...",
+      "has_more": true,
+      "total": 42
+    }
+  }
+}
+```
+
+### エラーレスポンスの例
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "タイトルは必須です。",
+    "details": [
+      {
+        "field": "title",
+        "issue": "このフィールドは空にできません。"
+      }
+    ]
+  }
+}
+```
+
+## HTTP ステータスコード
+
+API は以下の HTTP ステータスコードを使用します。
+
+| ステータスコード | 名称 | 説明 |
+|---|---|---|
+| `200 OK` | 成功 | リクエストが正常に処理されました。リソースの取得・更新時に返されます。 |
+| `201 Created` | 作成成功 | 新しいリソースが正常に作成されました。 |
+| `204 No Content` | コンテンツなし | リクエストは成功しましたが、返すボディがありません（削除操作など）。 |
+| `400 Bad Request` | 不正なリクエスト | リクエストの構文が不正です。JSON のパースエラーなどが原因です。 |
+| `401 Unauthorized` | 認証エラー | API キーが不正または未指定です。`Authorization` ヘッダーを確認してください。 |
+| `403 Forbidden` | 権限エラー | 認証は成功しましたが、そのリソースへのアクセス権限がありません。 |
+| `404 Not Found` | 未検出 | 指定されたリソースが存在しません。ID やエンドポイントの URL を確認してください。 |
+| `422 Unprocessable Entity` | バリデーションエラー | リクエストの構文は正しいですが、内容が不正です（必須フィールドの欠落など）。 |
+| `429 Too Many Requests` | レート制限超過 | 単位時間あたりのリクエスト数の上限を超えました。しばらく待ってから再試行してください。 |
+| `500 Internal Server Error` | サーバーエラー | サーバー側で予期しないエラーが発生しました。問題が続く場合はサポートにお問い合わせください。 |
+
+## レート制限
+
+ナレッジベース API は、サービスの安定性を保つためにレート制限を設けています。
+
+- **制限値：** 1 API キーあたり **1,000 リクエスト / 時間**
+- **リセット：** 制限はスライディングウィンドウ方式ではなく、毎時 0 分にリセットされます。
+
+すべての API レスポンスには、現在のレート制限状況を示す以下のヘッダーが含まれます。
+
+| ヘッダー | 説明 |
+|---|---|
+| `X-RateLimit-Limit` | 1 時間あたりの最大リクエスト数（例：`1000`） |
+| `X-RateLimit-Remaining` | 現在の時間枠で残っているリクエスト数 |
+| `X-RateLimit-Reset` | 制限がリセットされる時刻（Unix タイムスタンプ形式） |
+
+レスポンスヘッダーの例：
+
+```
+X-RateLimit-Limit: 1000
+X-RateLimit-Remaining: 847
+X-RateLimit-Reset: 1717228800
+```
+
+<Note>
+  レート制限に到達しないよう、以下のベストプラクティスを参考にしてください。
+
+  - 一覧取得では `page[size]` パラメーターを活用し、1 回のリクエストで取得するデータ量を増やすことで、総リクエスト数を削減できます。
+  - `429 Too Many Requests` を受け取った場合は、`X-RateLimit-Reset` ヘッダーの値まで待機してから再試行してください。
+  - 自動化スクリプトでは指数バックオフ（exponential backoff）を実装し、過負荷を防いでください。
+  - より高いレート制限が必要な場合は、エンタープライズプランへのアップグレードをご検討ください。
+</Note>
+
+## ページネーション
+
+複数のリソースを返すエンドポイントは、カーソルベースのページネーションを採用しています。オフセットベースと比べて、リアルタイムに更新されるデータに対して一貫性のある結果を取得できます。
+
+### クエリパラメーター
+
+<ParamField query="page[cursor]" type="string">
+  次のページを取得するためのカーソル文字列です。初回リクエスト時は省略してください。前のレスポンスの `meta.pagination.cursor` の値を使用します。
+</ParamField>
+
+<ParamField query="page[size]" type="integer" default="20">
+  1 ページあたりの取得件数を指定します。最小値は `1`、最大値は `100` です。
+</ParamField>
+
+### ページネーションの使い方
+
+まず、`page[cursor]` なしで最初のリクエストを送信します。
+
+```bash
+curl "https://api.knowledgebase.example.com/v1/articles?page[size]=20" \
+     -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+レスポンスの `meta.pagination` を確認します。
+
+```json
+{
+  "data": [ "..." ],
+  "meta": {
+    "pagination": {
+      "cursor": "eyJpZCI6ImFydF8wMkFCN0NGUVAY...",
+      "has_more": true,
+      "total": 42
+    }
+  }
+}
+```
+
+`meta.pagination.has_more` が `true` の場合、`cursor` の値を次のリクエストに付与してください。
+
+```bash
+curl "https://api.knowledgebase.example.com/v1/articles?page[size]=20&page[cursor]=eyJpZCI6ImFydF8wMkFCN0NGUVAY..." \
+     -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+`has_more` が `false` になると、すべてのリソースを取得し終えたことを示します。
+
+<Tip>
+  `meta.pagination.total` フィールドには、フィルター条件に合致するリソースの総件数が含まれます。UI でページ数や件数表示を行う際に活用できます。
+</Tip>
